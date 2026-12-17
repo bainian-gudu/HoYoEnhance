@@ -1,0 +1,114 @@
+name: 问题反馈
+description: 报告 HoYoEnhance 的故障、兼容性问题或异常行为
+title: "[问题] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈。请先确认使用的是[最新版本](https://github.com/bainian-gudu/HoYoEnhance/releases/latest)，并搜索过已有 Issue。
+
+        **请勿在 Issue 中粘贴密码、令牌、私钥、签名文件内容或完整凭据。**
+
+  - type: dropdown
+    id: game
+    attributes:
+      label: 涉及的游戏
+      options:
+        - 原神
+        - 崩坏：星穹铁道
+        - 两款游戏都有
+        - 与具体游戏无关
+    validations:
+      required: true
+
+  - type: dropdown
+    id: server
+    attributes:
+      label: 服务器
+      options:
+        - 国服
+        - 国际服
+        - 不适用
+        - 不确定
+    validations:
+      required: true
+
+  - type: input
+    id: game-version
+    attributes:
+      label: 游戏版本
+      placeholder: 例如：原神 7.3 / 星穹铁道 3.x
+    validations:
+      required: false
+
+  - type: input
+    id: app-version
+    attributes:
+      label: HoYoEnhance 版本
+      placeholder: 例如 1.0.1
+    validations:
+      required: true
+
+  - type: dropdown
+    id: install-type
+    attributes:
+      label: 安装方式
+      options:
+        - 安装版
+        - 便携版
+        - 不确定
+    validations:
+      required: true
+
+  - type: input
+    id: windows-version
+    attributes:
+      label: Windows 版本
+      placeholder: 例如 Windows 11 24H2 x64
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 打开 HoYoEnhance，选择……
+        2. 启动游戏，……
+        3. ……
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期结果
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际结果
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志或截图
+      description: 请粘贴相关日志，或把截图拖进编辑框。
+      render: shell
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 我已搜索过已有 Issue，未发现相同问题
+          required: true
+        - label: 我已阅读[用户协议](https://github.com/bainian-gudu/HoYoEnhance/blob/main/USER_AGREEMENT.txt)，了解本工具的使用风险
+          required: true

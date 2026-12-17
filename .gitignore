@@ -42,6 +42,11 @@ docs/
 !packaging/README.md
 !tools/devcheck/README.md
 !src/StubStarRail/SIGNATURES.md
+# GitHub 模板与社区健康文件
+!CONTRIBUTING.md
+!SUPPORT.md
+!SECURITY.md
+!.github/pull_request_template.md
 
 # ---------------------------------------------------------------------------
 # 安装包打包（packaging/）

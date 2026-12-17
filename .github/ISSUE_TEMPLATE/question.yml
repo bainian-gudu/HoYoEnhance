@@ -1,0 +1,42 @@
+name: 使用疑问
+description: 询问使用方法、兼容性或其他非故障问题
+title: "[疑问] "
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        提问前请先阅读 [README](https://github.com/bainian-gudu/HoYoEnhance#readme) 和[最新版本说明](https://github.com/bainian-gudu/HoYoEnhance/releases/latest)。
+
+  - type: textarea
+    id: question
+    attributes:
+      label: 你的问题
+    validations:
+      required: true
+
+  - type: input
+    id: app-version
+    attributes:
+      label: HoYoEnhance 版本
+      placeholder: 例如 1.0.1
+    validations:
+      required: true
+
+  - type: dropdown
+    id: game
+    attributes:
+      label: 涉及的游戏
+      options:
+        - 原神
+        - 崩坏：星穹铁道
+        - 其他 / 与具体游戏无关
+    validations:
+      required: true
+
+  - type: textarea
+    id: tried
+    attributes:
+      label: 已尝试的操作
+    validations:
+      required: false

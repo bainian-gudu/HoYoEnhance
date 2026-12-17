@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 使用说明
+    url: https://github.com/bainian-gudu/HoYoEnhance#readme
+    about: 安装、使用、更新与卸载说明
+  - name: 最新版本
+    url: https://github.com/bainian-gudu/HoYoEnhance/releases/latest
+    about: 下载最新版本，确认问题是否已在最新版修复
