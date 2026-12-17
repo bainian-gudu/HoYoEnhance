@@ -23,33 +23,43 @@ namespace
 
     // 内部方法：C 字符串 → il2cpp string。
     constexpr const char* kFindStringPattern =
-        "56 48 83 EC 20 48 89 CE E8 ? ? ? ? 48 89 F1 89 C2 48 83 C4 20 5E E9 ? ? ? ? CC CC CC CC";
+        "55 41 57 41 56 56 57 53 48 83 EC 68 48 8D 6C 24 "
+        "60 48 C7 45 00 FE FF FF FF 48 89 CE E8 ?? ?? ?? "
+        "?? 89 C3 0F 57 C0 0F 29 45 E0 48 C7 45 F0 00 00 "
+        "00 00 48 C7 45 F8 07 00 00 00 48 8D 3C 1E 48 89 "
+        "75 D8 48 89 F1 48 39 F9 0F 84";
 
     // GameObject.Find：按层级路径找对象。
     constexpr const char* kFindGameObjectPattern =
         "40 53 48 83 EC ? 48 89 4C 24 ? 48 8D 54 24 ? 48 8D 4C 24 ? E8 ? ? ? ? 48 8B 08 "
         "48 85 C9 75 ? 48 8D 48 ? E8 ? ? ? ? 48 8B 4C 24 ? 48 8B D8 48 85 C9 74 ? 48 83 7C 24 ? 00 76";
 
-    // GameObject.set_active：特征码命中的是 call 指令，解析 rel32 后才是函数本体。
+    // GameObject.set_active：7.3 起特征码直接命中函数本体（旧版命中 call，需再解析 rel32）。
     constexpr const char* kSetActivePattern =
-        "E8 ?? ?? ?? ?? 41 8B 47 ?? 3D ?? ?? ?? ?? 0F 8D ?? ?? ?? ?? 49 8B 4E ?? 48 85 C9 "
-        "0F 84 ?? ?? ?? ?? 48 8B 01 4C 89 FA 45 31 C0 FF 90";
+        "48 89 5C 24 08 57 48 83 EC 20 0F B6 FA 48 8B D9 "
+        "48 85 C9 74 ?? E8 ?? ?? ?? ?? 48 85 C0 74 ?? 40 "
+        "84 FF 48 8B C8 0F 95 C2 48 8B 5C 24 30 48 83 C4 "
+        "20 5F E9 ?? ?? ?? ?? 48 8B CB E8 ?? ?? ?? ?? CC "
+        "48 83 EC 28 E8 ?? ?? ?? ?? 8B 80 D8 00 00 00";
 
     // MonoUIWaterMask.SetWaterMaskUID：游戏写入水印 UID 文本的时机。
     constexpr const char* kSetWaterMaskUidPattern =
-        "56 57 55 53 48 83 EC ?? 44 89 C5 48 89 D7 48 89 CB 80 3D ?? ?? ?? ?? ?? 0F 85 ?? ?? ?? ?? "
-        "48 89 D9 E8 ?? ?? ?? ?? 48 85 C0 0F 84 ?? ?? ?? ??";
+        "56 57 55 53 48 83 EC 28 44 89 C5 48 89 D7 48 89 "
+        "CB 80 3D ?? ?? ?? ?? 01 0F 84 ?? ?? ?? ?? 48 89 "
+        "D9 E8 ?? ?? ?? ?? 48 85 C0";
 
     // 资料页打开时机。
     constexpr const char* kSetupPlayerProfilePagePattern =
-        "55 41 57 41 56 41 55 41 54 56 57 53 48 81 EC ?? ?? ?? ?? 48 8D AC 24 ?? ?? ?? ?? "
-        "0F 29 75 ?? 48 C7 45 ?? ?? ?? ?? ?? 49 89 CC 80 3D ?? ?? ?? ?? ?? 0F 84 ?? ?? ?? ?? "
-        "80 3D ?? ?? ?? ?? ?? 48 8B 05 ?? ?? ?? ?? 0F 85 ?? ?? ?? ??";
+        "56 57 53 48 83 EC 40 48 89 CE 80 3D ?? ?? ?? ?? "
+        "00 0F 84 ?? ?? ?? ?? 80 3D ?? ?? ?? ?? 01 0F 84 "
+        "?? ?? ?? ?? 48 89 F1 E8 ?? ?? ?? ?? C6 86 DF 02 "
+        "00 00 00";
 
     // MainThreadDispatcher.Update：每帧执行的主线程调度点，用作兜底与恢复时机。
     constexpr const char* kGameUpdatePattern =
-        "55 56 57 53 48 83 EC ?? 48 8D 6C 24 ?? 48 C7 45 ?? ?? ?? ?? ?? 48 8B 41 ?? 48 85 C0 "
-        "0F 84 ?? ?? ?? ?? 83 78 ?? ?? 0F 8E ?? ?? ?? ?? 48 89 CF 48 8B 49 ?? 48 85 C9";
+        "55 56 57 53 48 83 EC 58 48 8D 6C 24 50 48 C7 45 "
+        "F0 FE FF FF FF 48 8B 41 20 48 85 C0 0F 84 ?? ?? "
+        "?? ?? 83 78 18 00 7F ??";
 
     // ---- 要隐藏的 UI 层级路径 ----
 
@@ -379,14 +389,11 @@ namespace HideUid
         }
         if (!g_setActive)
         {
-            // 特征码命中的是 call 指令，rel32 目标才是 GameObject.set_active
-            if (void* call = Scanner::ScanModule(gameModule, kSetActivePattern))
+            // 7.3 起特征码直接命中 GameObject.set_active 函数本体（旧版命中 call，需再解析 rel32）。
+            void* fn = Scanner::ScanModule(gameModule, kSetActivePattern);
+            if (IsExecutableAddress(fn))
             {
-                void* fn = Scanner::ResolveRelative(call);
-                if (IsExecutableAddress(fn))
-                {
-                    g_setActive = reinterpret_cast<SetActiveFn>(fn);
-                }
+                g_setActive = reinterpret_cast<SetActiveFn>(fn);
             }
         }
 

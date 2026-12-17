@@ -46,7 +46,9 @@ namespace
     // ---- 特征码（Get/Set targetFrameRate 调用点）----
     // Get：读取当前 targetFrameRate 的 call 点
     constexpr const char* kGetFrameCountPattern =
-        "E8 ? ? ? ? 85 C0 7E 0E E8 ? ? ? ? 0F 57 C0 F3 0F 2A C0 EB 08";
+        "E8 ?? ?? ?? ?? 83 F8 1F 0F 9C 05 ?? ?? ?? ?? 48 "
+        "8B 05 ?? ?? ?? ?? 48 8B 88 ?? ?? ?? ?? 48 85 C9 "
+        "75 ?? 48 83 C4 20 5E C3";
     // Set：写入 targetFrameRate 的 call 点
     constexpr const char* kSetFrameCountPattern =
         "E8 ? ? ? ? E8 ? ? ? ? 83 F8 1F 0F 9C 05 ? ? ? ? 48 8B 05";

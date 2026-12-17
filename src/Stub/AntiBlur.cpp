@@ -23,36 +23,45 @@
 
 namespace
 {
-    // ---- 特征码（源自 UnlockerIsland Constants.cpp，国服/国际服通用 x64）----
+    // ---- 特征码（源自 UnlockerIsland Constants.cpp，7.3 适配）----
 
     // 角色虚化函数本体（扫描结果即函数地址）。
     constexpr const char* kPlayerPerspectivePattern =
-        "41 56 56 57 55 53 48 83 EC 20 41 89 D0 48 89 CE 80 3D ?? ?? ?? ?? 00 "
-        "0F 85 ?? ?? ?? ?? 48 8B BE ?? ?? ?? ?? 48 85 FF 0F 84";
+        "41 57 41 56 56 57 53 48 83 EC 20 41 89 D0 48 89 "
+        "CE 80 3D ?? ?? ?? FB 01 0F 84 B0 00 00 00";
 
     // 水下马赛克：调用者函数（实际要 Patch 的 call 在其内部，见下）。
     constexpr const char* kPlayerDiveMosaicPattern =
-        "41 57 41 56 56 57 53 48 81 EC ?? ?? ?? ?? 48 89 CE 80 3D ?? ?? ?? ?? ?? "
-        "0F 85 ?? ?? ?? ?? 48 8B 86 ?? ?? ?? ?? 48 85 C0 0F 84 ?? ?? ?? ?? 8B 80 ?? ?? ?? ?? 48 83 F8";
+        "41 57 41 56 56 57 53 48 81 EC D0 04 00 00 48 89 "
+        "CE 80 3D ?? ?? 76 FC 01 0F 84 ?? 07 00 00";
+    // 7.3 国际服同名函数的备用签名（上游 PlayerDiveMosaicPatternOversea）。
+    constexpr const char* kPlayerDiveMosaicOverseaPattern =
+        "41 57 41 56 56 57 53 48 81 EC D0 04 00 00 48 89 "
+        "CE 80 3D ?? ?? ?? ?? 01";
 
     // 水下马赛克：被调用的效果函数（DisplayEffect）。
     constexpr const char* kDisplayEffectPattern =
-        "41 57 41 56 41 55 41 54 56 57 55 53 48 81 EC ?? ?? ?? ?? 0F 29 B4 24 ?? ?? ?? ?? "
-        "4C 89 CF 48 89 D6 49 89 CC 48 8B AC 24";
+        "41 57 41 56 41 55 41 54 56 57 55 53 48 81 EC 48 "
+        "02 00 00 0F 29 B4 24 30 02 00 00 4D 89 CF";
 
     // 新版客户端的水下遮罩处理函数。旧版是调用 DisplayEffect 后 Patch，
     // 新版拆成进入/主处理/退出三个阶段，直接 Hook 返回值更稳定。
     constexpr const char* kUnderwaterMaskPrePattern =
-        "41 56 56 57 55 53 48 81 EC F0 04 00 00";
+        "41 57 41 56 56 57 53 48 81 EC F0 04 00 00 44 0F "
+        "29 8C 24 E0 04 00 00";
     constexpr const char* kUnderwaterMaskMainPattern =
         "41 57 41 56 56 57 53 48 81 EC D0 04 00 00 48 89 CE";
     constexpr const char* kUnderwaterMaskPostPattern =
-        "41 56 56 57 55 53 48 81 EC E0 00 00 00 48 89 CE 80 3D ?? ?? ?? ?? ?? 75 ?? 48 8B 86 ?? ?? ?? ?? 48 85 C0";
+        "41 56 56 57 55 53 48 81 EC E0 00 00 00 48 89 CE "
+        "80 3D ?? ?? ?? ?? 01 0F 84 ?? ?? ?? ?? 48 8B 86";
+    // 7.3 样本未命中旧 clear 特征码；这条清理路径可选，缺失时 HookUnderwaterMask 会跳过清理。
     constexpr const char* kUnderwaterMaskClearPattern =
         "56 57 48 83 EC 28 48 89 CE 80 3D ?? ?? ?? ?? ?? 0F 85 ?? ?? ?? ?? 80 3D ?? ?? ?? ?? ?? 0F 85 ?? ?? ?? ?? 48 8D BE ?? ?? ?? ?? 80 3D";
 
     // 在调用者体内向前搜索 call DisplayEffect 的最大窗口（字节）。
-    constexpr int kMosaicCallWindow = 0x800;
+    // 7.3 的函数体约 0xAB7 字节、最后一条 call 在 +0x902：优先用异常目录取
+    // 函数边界，取不到时用这个窗口兜底（旧值 0x800 只能找到 8 条里的 7 条）。
+    constexpr int kMosaicCallWindow = 0x1000;
 
     // Patch 字节：把 5 字节 call 指令替换为 `mov eax, 0`（吞掉调用）。
     // 与 UnlockerIsland 的 playerDiveMosaicPatchBytes 一致。
@@ -152,6 +161,23 @@ namespace
     }
 
     /// <summary>
+    /// 用 PE 异常目录（.pdata）查 caller 所在函数的结束地址；取不到返回 0。
+    /// 7.3 的函数体超过旧的固定扫描窗口，靠它拿到完整范围才能找到最后一条
+    /// DisplayEffect 调用（与 UnlockerIsland 7.3 的 ScanPlayerDiveMosaic 一致）。
+    /// </summary>
+    uintptr_t FunctionEndFromRuntime(void* caller)
+    {
+        DWORD64 imageBase = 0;
+        const RUNTIME_FUNCTION* fn = RtlLookupFunctionEntry(
+            reinterpret_cast<DWORD64>(caller), &imageBase, nullptr);
+        if (!fn || imageBase + fn->BeginAddress != reinterpret_cast<DWORD64>(caller))
+        {
+            return 0;
+        }
+        return static_cast<uintptr_t>(imageBase + fn->EndAddress);
+    }
+
+    /// <summary>
     /// 在马赛克调用者函数体内，定位“最后一个 call DisplayEffect”的指令地址。
     /// 对应 UnlockerIsland Hooks.cpp 的 ScanPlayerDiveMosaic。
     ///
@@ -192,8 +218,20 @@ namespace
             return nullptr;
         }
 
-        // 最后一个可以安全读取 rel32 的起点：p+1..p+4 必须落在 limit 之内
-        const uintptr_t lastP = std::min(start + static_cast<uintptr_t>(kMosaicCallWindow) - 5, limit - 5);
+        // 优先用异常目录给出的真实函数范围（7.3 函数体约 0xAB7，超过旧 0x800 窗口）；
+        // 取不到时退回固定窗口，仍然夹在 limit 之内。
+        uintptr_t scanEnd = FunctionEndFromRuntime(caller);
+        if (scanEnd == 0 || scanEnd > limit)
+        {
+            scanEnd = std::min(start + static_cast<uintptr_t>(kMosaicCallWindow), limit);
+        }
+        if (scanEnd < start + 5)
+        {
+            return nullptr;
+        }
+
+        // 最后一个可以安全读取 rel32 的起点：p+1..p+4 必须落在 scanEnd 之内
+        const uintptr_t lastP = scanEnd - 5;
 
         void* lastCall = nullptr;
         for (uintptr_t addr = start; addr <= lastP; ++addr)
@@ -253,6 +291,10 @@ namespace AntiBlur
         if (!g_mosaicReady)
         {
             void* caller = Scanner::ScanModule(gameModule, kPlayerDiveMosaicPattern);
+            if (!caller)
+            {
+                caller = Scanner::ScanModule(gameModule, kPlayerDiveMosaicOverseaPattern);
+            }
             void* displayEffect = Scanner::ScanModule(gameModule, kDisplayEffectPattern);
             if (void* callSite = FindMosaicCallSite(caller, displayEffect, ModuleEnd(gameModule)))
             {
